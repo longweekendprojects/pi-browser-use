@@ -98,6 +98,41 @@ const HIDE_WEBDRIVER = `() => {
   Object.defineProperty(Navigator.prototype, "webdriver", { ...d, get: Object.getOwnPropertyDescriptor(get, "webdriver").get });
 }`;
 
+// Reads navigator.webdriver from a sandbox, which sees the native getter, so the
+// probe leaves no trace in the page. Privileged pages such as about:newtab refuse
+// the probe, so it tries each tab and falls back to a throwaway background tab.
+// When no probe succeeds the flag counts as exposed.
+async function probeWebdriver(context) {
+  try {
+    const r = await request("script.evaluate", {
+      expression: "navigator.webdriver",
+      target: { context, sandbox: "pi-browser-use-probe" },
+      awaitPromise: false,
+    });
+    return r.result?.type === "boolean" ? r.result.value : null;
+  } catch {
+    return null;
+  }
+}
+
+async function reportsWebdriver() {
+  try {
+    const { contexts } = await request("browsingContext.getTree", { maxDepth: 0 });
+    for (const { context } of contexts ?? []) {
+      const value = await probeWebdriver(context);
+      if (value !== null) return value;
+    }
+    const { context } = await request("browsingContext.create", { type: "tab", background: true });
+    try {
+      return (await probeWebdriver(context)) !== false;
+    } finally {
+      await request("browsingContext.close", { context }).catch(() => {});
+    }
+  } catch {
+    return true;
+  }
+}
+
 async function start() {
   ws = new WebSocket(`ws://127.0.0.1:${port}/session`);
   await new Promise((res, rej) => {
@@ -112,7 +147,11 @@ async function start() {
   // page, including the user's own tabs, and bot checks then challenge every
   // site. No pref turns it off, so report false before any page script runs.
   // The script lives as long as this session, which is the browser's lifetime.
-  await request("script.addPreloadScript", { functionDeclaration: HIDE_WEBDRIVER });
+  // Skip it when the browser already reports false: the replaced getter is no
+  // longer native code, and Google sign-in treats that as a bot.
+  if (await reportsWebdriver()) {
+    await request("script.addPreloadScript", { functionDeclaration: HIDE_WEBDRIVER });
+  }
 
   ws.onmessage = (e) => {
     let m;
