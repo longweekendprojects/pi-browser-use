@@ -18,6 +18,7 @@ const {
   browserUp,
   ensureBrowser,
   planBrowser,
+  browserSettings,
   portFor,
   BROWSERS,
   UNDRIVABLE_BROWSERS,
@@ -172,8 +173,11 @@ export async function runPrimitive(params, opts = {}) {
       case "navigate": {
         // An adopted tab is the user's. Leaving the page they had open is their
         // call, so ask; with no way to ask, open the agent's own tab instead.
+        // Standing consent (autoApproveRelaunch / PI_BROWSER_USE_ASSUME_YES)
+        // answers yes, so an agent is not stopped mid-task.
         let movedOff = null;
         const onAdopted = async ({ url, title }) => {
+          if (browserSettings().assumeYes) return "keep";
           const ask = opts.confirm;
           const label = title ? `${title} (${url})` : url;
           if (ask && (await ask(`You handed over the tab showing ${label}. Navigate that tab to ${params.url}? The page you had open will be replaced.`))) return "keep";
