@@ -43,7 +43,7 @@ A fresh process always loads current code, so the harness is great for logic but
 If you touch `index.ts` module loading, preserve all four:
 
 1. Per-load token (`?v=Date.now()`) on the engine import, propagated by every engine module to its own local imports.
-2. Anchor on `__dirname` for the extension directory, never `import.meta.url` (jiti makes it a `data:` URL).
+2. Anchor on `__dirname` for the extension directory, never `import.meta.url` (jiti makes it a `data:` URL). Never declare `__dirname` in `index.ts`, not even with `declare const`: `pi-bolt compile` then leaves it pointing at its deleted staging folder.
 3. Load the engine with a runtime-built native import (`Function("u","return import(u)")`), because jiti rewrites a literal `import()` into a cache that ignores the token.
 4. Delete the extension's `.mjs` entries from `require.cache` before that import, because Bun (Pi-Bolt's runtime) caches modules by path and ignores the token.
 

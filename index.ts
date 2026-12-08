@@ -13,8 +13,10 @@ import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 
 // jiti injects __dirname (the real extension directory) into the module
-// wrapper. Type-only declaration; erased at compile, resolved at runtime.
-declare const __dirname: string | undefined;
+// wrapper. Do not declare it here, not even as a type: `pi-bolt compile`
+// swaps __dirname for the installed folder only in a module that does not
+// declare it, and otherwise the compiled copy points at a deleted staging
+// folder and fails to load.
 
 export default async function (pi: ExtensionAPI) {
   // Hot-reload: load the engine fresh on every /reload so engine edits take
